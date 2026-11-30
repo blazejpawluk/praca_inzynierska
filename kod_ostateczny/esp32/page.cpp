@@ -818,7 +818,7 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
       //  KONFIGURACJA
       const LCD_COLS = 16; // szerokość linii LCD
       const LOG_MAX = 60; // maks. liczba wpisów w logach debugowania
-      const SPEED_MIN = 80;
+      const SPEED_MIN = 95;
       const SPEED_MAX = 255;
       const SERVO_MIN = 15;
       const SERVO_MAX = 165;
@@ -2038,12 +2038,14 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
       };
 
       // LOGIKA: WYKRYWANIE ŚCIANY
-      // Pojazd dojeżdża do przeszkody, ustawia się prostopadle do ściany (środek łuku pomiarów),
+      // Pojazd dojeżdża do przeszkody, ustawia się prostopadle do ściany (skan zgrubny znajduje łuk pomiarów,
+      // a dopasowanie modelu ściany do skanu dokładnego - kierunek prostopadły), ustawia odległość STOP_CM,
       // a potem przesuwa się wzdłuż niej w prawo. Na końcu ściany przechodzi do następnej i tak
       // obchodzi kolejne ściany, aż wykona pełny obieg i wróci w pobliże miejsca startu.
       // Używa tylko W:MOTOR, W:SERVO, W:RADAR i W:RADAROFF; obroty i odległości kontroluje na podstawie A:POS.
       const WALL = {
-        STOP_CM: 50, // odległość od przeszkody kończąca dojazd
+        // STOP_CM: 50, // odległość od przeszkody kończąca dojazd
+        STOP_CM: 25, // odległość od przeszkody kończąca dojazd
         STEP_CM: 20, // długość kroku wzdłuż ściany
         BLOCK_CM: 20, // przeszkoda przerywająca krok
         SEARCH_MAX_CM: 400, // najdłuższy dojazd do przeszkody
@@ -2051,24 +2053,37 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
         MAX_PATH_CM: 4000, // limit bezpieczeństwa: droga wzdłuż ścian
         CLOSE_TURN_DEG: 330, // suma obrotów oznaczająca pełny obieg
         CLOSE_MAX_TURN_DEG: 450, // po takiej sumie obrotów obieg kończy się także bez trafienia w start
-        CLOSE_CM: 60, // odległość od startu kończąca obieg
+        // CLOSE_CM: 60, // odległość od startu kończąca obieg
+        CLOSE_CM: 30, // odległość od startu kończąca obieg
         SEARCH_TURN_DEG: 120, // obrót przy szukaniu ściany poza zakresem skanu
         CORNER_PAST_CM: 30, // o ile minąć linię kończącej się ściany przy narożniku wypukłym
         WALL_ARC_MIN_DEG: 20, // węższy łuk to zwykle tylko krawędź ściany (szerokość wiązki)
         REALIGN_STEPS: 4, // co tyle kroków auto ponownie ustawia się do ściany (usuwa dryf kąta)
         BRAKE_CM: 2, // zapas na wybieg po wyłączeniu silników
-        DRIVE_LAG_S: 0.2, // opóźnienie pozy i wybieg uwzględniane przy hamowaniu
+        DRIVE_LAG_S: 0.25, // opóźnienie pingu, pozy i wybieg uwzględniane przy hamowaniu
+        SLOW_ZONE_CM: 15, // na tylu ostatnich cm odcinka (lub przed progiem stopu) jazda zwalnia
+        SLOW_PWM: 140, // PWM jazdy w strefie zwalniania (nie mniej niż SPEED_MIN)
         DIST_TOL_CM: 3, // dokładność ustawienia odległości od ściany
         DIST_TRIES: 4,
+        LIN_MS_PER_CM: 40, // początkowy czas impulsu jazdy na cm (dalej dobierany automatycznie)
+        LIN_PULSE_MIN_MS: 60,
+        LIN_PULSE_MAX_MS: 400,
         FRONT_PINGS: 5, // liczba pomiarów przy sprawdzaniu odległości na postoju
         MAX_RANGE_CM: 200, // dalszych pomiarów nie używamy (rozdz. 4.2.3)
-        SENSOR_OFFSET_CM: 15, // odległość a sonaru od osi pojazdu (równ. 3.4) - do zmierzenia
+        SENSOR_OFFSET_CM: 13.5, // odległość a sonaru od osi pojazdu (równ. 3.4) - do zmierzenia
         SERVO_TRIM_DEG: 0, // o ile rzeczywisty kierunek sonaru przy 90 st. odbiega od osi pojazdu (+ = w lewo)
 
         SCAN_STEP: 5, // krok skanu zgrubnego [st.]
         FINE_STEP: 2, // krok skanu dokładnego [st.]
         FINE_SWEEPS: 2, // przejścia w obie strony znoszą wpływ luzu serwa
-        FINE_MARGIN_DEG: 15, // zapas skanu dokładnego poza krawędziami łuku
+        FIT_REACH_DEG: 60, // zasięg skanu dokładnego [+/- st.]
+        FIT_REACH_STEP_DEG: 20, // poszerzenie skanu dokładnego, gdy nie widać obu zboczy
+        FIT_HALF_BEAM_MAX: 25, // największa połowa szerokości wiązki w modelu ściany [st.]
+        FIT_INLIER_CM: 3, // błąd, powyżej którego punkt nie pasuje do modelu
+        FIT_MIN_INLIERS: 8,
+        FIT_DIST_RATIO: 1.6, // punkty dalsze niż 1.6 * minimum nie należą do ściany na wprost
+        FIT_FLANK_DEG: 4, // punkt zbocza: |phi - phiN| > h + FIT_FLANK_DEG
+        SWEEP_DIFF_WARN_DEG: 4, // różnica przejść serwa, powyżej której logowane jest ostrzeżenie o luzie
         SCAN_INTERVAL_MS: 150,
         SWEEP_MS: 600, // dojazd serwa na początek skanu
         SERVO_MS: 350, // ustawienie serwa na wprost
@@ -2080,7 +2095,7 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
         ARC_MIN_SPAN_DEG: 10,
         ARC_MAX_TURNS: 4, // najwięcej obrotów przy szukaniu granic łuku
         ALIGN_TOL_DEG: 2, // dopuszczalna korekta w ostatnim skanie dokładnym
-        ALIGN_TRIES: 4,
+        ALIGN_TRIES: 3,
         SAME_TOL_CM: 8, // „mniej więcej taka sama” odległość od ściany
 
         TURN_SLOW_DEG: 25, // poniżej tego błędu obrót zwalnia
@@ -2160,6 +2175,39 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
         });
       }
 
+      // model ściany dla jednego przejścia serwa. Sonar zwraca najbliższe echo w stożku +/-h, więc dla płaskiej
+      // ściany o prostopadłej w kierunku phiN i odległości prostopadłej D:
+      //   d(phi) = D / cos(max(0, |phi - phiN| - h))
+      // (płaskie dno szerokości 2h i zbocza po obu stronach). phiN i h szukane są na siatce, D to mediana
+      // d_i / g_i, a koszt to suma błędów obciętych do FIT_INLIER_CM, więc obce echa go nie zaburzają.
+      // Kierunek wyznaczają oba zbocza, dlatego - inaczej niż dla samego dna - nie musi ono mieścić się w skanie.
+      // phi [st.] względem reference; zwraca { ok, phiN, h, D, inliers, rms } albo { ok: false, why }
+      function wallFit(pts, reference, reach) {
+        const all = pts.filter(m => usableDist(m.dist)).map(m => ({ phi: angDiff(sonarBearing(m), reference), d: m.dist }));
+        if (!all.length) return { ok: false, why: 'za mało punktów' };
+        const dmin = Math.min(...all.map(p => p.d));
+        const P = all.filter(p => p.d <= dmin * WALL.FIT_DIST_RATIO);
+        if (P.length < WALL.FIT_MIN_INLIERS) return { ok: false, why: 'za mało punktów' };
+        const gain = (phi, phiN, h) => 1 / Math.cos(rad(Math.max(0, Math.abs(phi - phiN) - h)));
+        let best = null;
+        for (let phiN = -reach; phiN <= reach + 1e-9; phiN += .5) {
+          for (let h = 0; h <= WALL.FIT_HALF_BEAM_MAX; h++) {
+            const g = P.map(p => gain(p.phi, phiN, h)), D = median(P.map((p, i) => p.d / g[i]));
+            const cost = P.reduce((s, p, i) => s + Math.min(Math.abs(p.d - D * g[i]), WALL.FIT_INLIER_CM), 0);
+            if (!best || cost < best.cost - 1e-9 || (cost < best.cost + 1e-9 && Math.abs(phiN) < Math.abs(best.phiN)))
+              best = { phiN, h, D, cost };
+          }
+        }
+        const { phiN, h, D } = best;
+        const inl = P.map(p => ({ ...p, err: p.d - D * gain(p.phi, phiN, h) })).filter(p => Math.abs(p.err) <= WALL.FIT_INLIER_CM);
+        if (inl.length < WALL.FIT_MIN_INLIERS) return { ok: false, why: 'za mało pasujących punktów' };
+        // dodatni kąt = w lewo
+        if (inl.filter(p => p.phi > phiN + h + WALL.FIT_FLANK_DEG).length < 2) return { ok: false, why: 'brak zbocza z lewej' };
+        if (inl.filter(p => p.phi < phiN - h - WALL.FIT_FLANK_DEG).length < 2) return { ok: false, why: 'brak zbocza z prawej' };
+        const rms = Math.sqrt(mean(inl.map(p => p.err * p.err)));
+        return { ok: true, phiN, h, D, inliers: inl.length, rms };
+      }
+
       // wybiera łuk obejmujący kierunek anchor, a jeśli takiego nie ma - najszerszy (krawędzie ścian
       // dają tylko wąskie łuki), przy równej szerokości najbliższy
       function wallPickArc(arcs, anchor) {
@@ -2184,6 +2232,7 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
         waiter: null, // jedyne oczekiwanie automatu: { kind, resolve, reject, timer }
         motors: [0, 0], keepalive: 0,
         pulseMsPerDeg: WALL.PULSE_MS_PER_DEG, pulseDrop: 0, // czas i obniżenie PWM impulsu, dobierane w trakcie pracy
+        linMsPerCm: WALL.LIN_MS_PER_CM, linBoost: 0, // to samo dla impulsów jazdy prosto
         scanState: null,
         moving: false, nearCount: 0, lastFront: null,
         heading: 0, refDist: 0, // kierunek na ścianę i ostatnia poprawna odległość od niej
@@ -2229,21 +2278,12 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
           try {
             drive('S', true);
             await this.nextPose();
-            if (resume) {
-              // ponowne ustawienie do obchodzonej ściany (heading wskazuje na nią także po przerwie)
-              showWallStatus('Wznowienie: ustawianie do ściany...');
-              const previous = this.heading;
-              await this.turnTo(previous);
-              await this.alignToWall(WALL.WALL_ARC_MIN_DEG);
-              await this.adjustDistance();
-              this.trace.turned += angDiff(this.heading, previous);
-            } else {
-              showWallStatus('Dojazd do przeszkody...');
-              const found = await this.driveForward(this.pose.theta, WALL.SEARCH_MAX_CM, WALL.STOP_CM);
-              if (!found.blocked) throw new Error('nie znaleziono przeszkody');
-              await this.alignToWall();
-              this.wallDist = Math.min(WALL.STOP_CM, this.refDist);
-            }
+            showWallStatus('Dojazd do przeszkody...');
+            const found = await this.driveForward(this.pose.theta, WALL.SEARCH_MAX_CM, WALL.STOP_CM);
+            if (!found.blocked) throw new Error('nie znaleziono przeszkody');
+            await this.alignToWall();
+            this.wallDist = WALL.STOP_CM;
+            await this.setDistance(this.wallDist);
             showWallStatus(await this.traceWalls(-1));
           } catch (e) {
             if (e === WALL_ABORT) return;
@@ -2321,6 +2361,8 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
         resetPulse() {
           this.pulseMsPerDeg = WALL.PULSE_MS_PER_DEG;
           this.pulseDrop = 0;
+          this.linMsPerCm = WALL.LIN_MS_PER_CM;
+          this.linBoost = 0;
         },
         setMotors(l, r) {
           this.motors = [clamp(Math.round(l), -255, 255), clamp(Math.round(r), -255, 255)];
@@ -2336,6 +2378,7 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
 
         // ---- ruch ----
         // jazda z utrzymaniem kursu (dir = -1: tyłem); kończy się po maxCm albo przy przeszkodzie bliżej niż stopCm
+        // (powiększonym o drogę przejeżdżaną w czasie DRIVE_LAG_S); przed końcem odcinka i przed progiem zwalnia
         async driveForward(heading, maxCm, stopCm, dir = 1) {
           Transport.send('W:SERVO:90');
           await this.sleep(WALL.SERVO_MS);
@@ -2348,15 +2391,23 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
           const start = this.pose;
           let boost = 0, best = 0, bestAt = performance.now(), traveled = 0, blocked = false, prevAt = bestAt;
           this.nearCount = 0;
+          this.lastFront = b.dist;
           this.moving = { stopCm };
           const pwm = () => dir * Math.min(255, wallSpeeds.drive + boost);
-          this.setMotors(pwm(), pwm());
+          // strefa zwalniania: blisko końca odcinka albo progu stopu przed przeszkodą (sonar patrzy do przodu)
+          const slowPwm = () => dir * Math.min(Math.abs(pwm()), Math.max(SPEED_MIN, WALL.SLOW_PWM) + boost);
+          const nearEnd = () => maxCm - traveled < WALL.SLOW_ZONE_CM
+            || (dir > 0 && stopCm > 0 && this.lastFront != null && this.lastFront - stopCm < WALL.SLOW_ZONE_CM);
+          const v0 = nearEnd() ? slowPwm() : pwm();
+          this.setMotors(v0, v0);
           while (true) {
             const p = await this.nextPose();
             const now = performance.now(), last = traveled;
             traveled = Math.hypot(p.x - start.x, p.y - start.y);
             const speed = Math.max(0, traveled - last) / Math.max(.02, (now - prevAt) / 1000);
             prevAt = now;
+            // próg stopu rośnie z prędkością: zanim ping i poza dotrą, a auto wyhamuje, przejedzie jeszcze kawałek
+            this.moving.stopCm = dir > 0 && stopCm > 0 ? stopCm + speed * WALL.DRIVE_LAG_S : stopCm;
             if (this.nearCount >= 2) blocked = true;
             if (blocked || traveled + speed * WALL.DRIVE_LAG_S >= maxCm - WALL.BRAKE_CM) break;
 
@@ -2369,11 +2420,32 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
               bestAt = now;
             }
             const steer = clamp(angDiff(heading, p.theta) * WALL.STEER_GAIN, -WALL.STEER_MAX, WALL.STEER_MAX);
-            this.setMotors(pwm() - steer, pwm() + steer);
+            if (nearEnd()) {
+              const v = slowPwm(), lim = u => dir * clamp(u * dir, SPEED_MIN, 255);
+              this.setMotors(lim(v - steer), lim(v + steer));
+            } else this.setMotors(pwm() - steer, pwm() + steer);
           }
           this.moving = false;
           await this.stopMotors();
           return { blocked, traveled };
+        },
+
+        // krótki ruch prosto o cm (dir = -1: tyłem) jednym impulsem; czas impulsu na cm i PWM
+        // dobierane są w trakcie pracy, jak przy obrotach
+        async pulseDrive(cm, dir) {
+          await this.nextPose();
+          const start = this.pose;
+          const ms = clamp(cm * this.linMsPerCm, WALL.LIN_PULSE_MIN_MS, WALL.LIN_PULSE_MAX_MS);
+          const pwm = Math.min(255, Math.max(SPEED_MIN, WALL.SLOW_PWM) + this.linBoost);
+          this.setMotors(dir * pwm, dir * pwm);
+          await this.sleep(ms);
+          await this.stopMotors();
+          await this.nextPose();
+          const moved = Math.hypot(this.pose.x - start.x, this.pose.y - start.y);
+          if (moved < .3) {
+            if (pwm >= 255) throw new Error('pojazd nie rusza z miejsca');
+            this.linBoost += WALL.PWM_BOOST;
+          } else this.linMsPerCm = clamp(this.linMsPerCm * clamp(cm / moved, .6, 1.4), 5, 200);
         },
 
         // obrót w miejscu do kursu target (dodatni kąt = w lewo): najpierw ciągły, a blisko celu krótkimi
@@ -2484,40 +2556,64 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
             await this.turnTo(reference + (arc.openHigh ? arc.hi : arc.lo));
           }
 
-          await this.fineAlign(reference + arc.center, (arc.hi - arc.lo) / 2);
+          await this.fineAlign(reference + arc.center);
         },
 
-        // dokładne skany łuku: wyznacza kierunek prostopadły do ściany i odległość od niej
-        async fineAlign(normal, half) {
-          let last = null;
+        // dokładne skany: dopasowanie modelu ściany (wallFit) osobno do każdego przejścia serwa wyznacza
+        // kierunek prostopadły do ściany i odległość od niej; gdy nie widać obu zboczy, skan jest poszerzany
+        async fineAlign(normal) {
+          let reach = WALL.FIT_REACH_DEG, lastCorr = null;
+          const estimates = [], tag = n => `fineAlign ${n + 1}/${WALL.ALIGN_TRIES}`, sgn = v => (v >= 0 ? '+' : '') + v.toFixed(1);
+          const success = async (dir, D) => {
+            await this.turnTo(dir);
+            this.heading = dir;
+            this.refDist = D;
+          };
           for (let n = 0; n < WALL.ALIGN_TRIES; n++) {
             showWallStatus(`Dokładne ustawianie do ściany (${n + 1}/${WALL.ALIGN_TRIES})...`);
             await this.turnTo(normal);
-            const reach = Math.min(90 - SERVO_MIN, WALL.FINE_STEP * Math.ceil((half + WALL.FINE_MARGIN_DEG) / WALL.FINE_STEP));
             const sweeps = await this.scan(90 - reach, 90 + reach, WALL.FINE_STEP, WALL.FINE_SWEEPS, false);
 
-            // środek liczony osobno dla każdego kierunku ruchu serwa, a potem uśredniany
-            const merged = new Map(), arcs = [];
-            for (const pts of sweeps) {
-              wallBins(pts, normal, WALL.FINE_STEP, merged);
-              const a = wallPickArc(wallFindArcs(wallBins(pts, normal, WALL.FINE_STEP), WALL.FINE_STEP), 0);
-              if (a && !a.openLow && !a.openHigh) arcs.push(a);
-            }
-            if (!arcs.length) { // łuk nie zmieścił się w zakresie albo zanikł - następny skan będzie szerszy
-              half += WALL.FINE_MARGIN_DEG;
+            // dopasowanie osobno dla każdego kierunku ruchu serwa, a potem uśrednianie (znosi luz serwa)
+            const fits = sweeps.map(pts => wallFit(pts, normal, reach));
+            console.log('[fineAlign]', JSON.stringify({
+              n, reach, normal, theta: this.pose.theta, fits,
+              pts: sweeps.map(pts => pts.map(m => [Math.round(angDiff(sonarBearing(m), normal) * 10) / 10, m.dist])),
+            }));
+            const ok = fits.filter(f => f.ok);
+            if (!ok.length) { // nie widać obu zboczy - następny skan będzie szerszy
+              Dashboard.logReceived(`${tag(n)}: brak dopasowania (${fits.map(f => f.why).join(', ')})`);
+              reach = Math.min(90 - SERVO_MIN, reach + WALL.FIT_REACH_STEP_DEG);
               continue;
             }
-            const correction = mean(arcs.map(a => a.center)), front = wallFrontDist(merged, WALL.FINE_STEP);
-            half = mean(arcs.map(a => (a.hi - a.lo) / 2));
-            normal += correction;
-            last = front != null ? { normal, front, correction } : null;
-            if (last && Math.abs(correction) <= WALL.ALIGN_TOL_DEG) break;
+            if (ok.length >= 2 && Math.abs(ok[0].phiN - ok[1].phiN) > WALL.SWEEP_DIFF_WARN_DEG)
+              Dashboard.logReceived(`${tag(n)}: przejścia serwa różnią się o ${Math.abs(ok[0].phiN - ok[1].phiN).toFixed(1)}° - luz serwa?`);
+            const corr = mean(ok.map(f => f.phiN)), D = mean(ok.map(f => f.D)), h = mean(ok.map(f => f.h));
+            Dashboard.logReceived(`${tag(n)}: kor. ${sgn(corr)}°, D ${D.toFixed(1)} cm, h ${h.toFixed(0)}°, inl. ${Math.min(...ok.map(f => f.inliers))}`);
+            normal += corr;
+            estimates.push({ normal, D });
+            lastCorr = corr;
+            if (Math.abs(corr) <= WALL.ALIGN_TOL_DEG) return success(normal, D);
+            // dwa kolejne oszacowania prostopadłej są zgodne: przyjmowana jest ich średnia
+            if (estimates.length >= 2) {
+              const [a, b] = estimates.slice(-2);
+              if (Math.abs(angDiff(b.normal, a.normal)) <= 2 * WALL.ALIGN_TOL_DEG) {
+                const dir = a.normal + angDiff(b.normal, a.normal) / 2;
+                Dashboard.logReceived(`${tag(n)}: zgodne oszacowania, kierunek ${dir.toFixed(1)}°`);
+                return success(dir, (a.D + b.D) / 2);
+              }
+            }
           }
           // przy zaszumionych pomiarach wystarcza niewiele większa zgodność ostatnich skanów
-          if (!last || Math.abs(last.correction) > 2 * WALL.ALIGN_TOL_DEG) throw new Error('nie udało się dokładnie ustawić do ściany');
-          await this.turnTo(last.normal);
-          this.heading = last.normal;
-          this.refDist = last.front;
+          if (estimates.length && Math.abs(lastCorr) <= 2 * WALL.ALIGN_TOL_DEG) {
+            const e = estimates.at(-1);
+            return success(e.normal, e.D);
+          }
+          const why = !estimates.length ? 'w żadnym skanie nie dopasowano ściany'
+            : `ostatnia korekta ${sgn(lastCorr)}° > ${2 * WALL.ALIGN_TOL_DEG}°`;
+          console.log('[fineAlign] błąd:', why, JSON.stringify({ estimates, lastCorr }));
+          Dashboard.logReceived(`fineAlign: błąd - ${why}`);
+          throw new Error('nie udało się dokładnie ustawić do ściany');
         },
 
         // odległość na wprost z kilku pomiarów na postoju
@@ -2533,17 +2629,26 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
           return median(ds);
         },
 
-        // podjazd lub odsunięcie, aż odległość od ściany będzie równa wallDist
-        async adjustDistance() {
+        // podjazd lub odsunięcie na odległość target od ściany: duże różnice jazdą do strefy zwalniania,
+        // małe krótkimi impulsami (pulseDrive). Gdy się nie uda, zostaje bieżąca odległość, bez błędu
+        async setDistance(target) {
           showWallStatus('Ustawianie odległości od ściany...');
-          for (let n = 0; ; n++) {
-            this.refDist = await this.measureFront();
-            const delta = this.refDist - this.wallDist;
-            if (Math.abs(delta) <= WALL.DIST_TOL_CM || n >= WALL.DIST_TRIES) return;
-            if (delta > 0) await this.driveForward(this.heading, delta, Math.min(WALL.BLOCK_CM, this.wallDist - WALL.DIST_TOL_CM));
-            else await this.driveForward(this.heading, -delta, 0, -1);
-            await this.turnTo(this.heading);
+          for (let n = 0; n < WALL.DIST_TRIES; n++) {
+            const f = await this.measureFront(), delta = f - target;
+            Dashboard.logReceived(`setDistance ${n + 1}/${WALL.DIST_TRIES}: odległość ${f} cm, cel ${target} cm`);
+            if (Math.abs(delta) <= WALL.DIST_TOL_CM) {
+              this.refDist = f;
+              return;
+            }
+            if (Math.abs(delta) > WALL.SLOW_ZONE_CM) {
+              if (delta > 0) await this.driveForward(this.heading, delta - WALL.SLOW_ZONE_CM / 2, target - WALL.DIST_TOL_CM);
+              else await this.driveForward(this.heading, -delta - WALL.SLOW_ZONE_CM / 2, 0, -1);
+            } else await this.pulseDrive(Math.abs(delta), Math.sign(delta));
+            await this.nextPose();
+            if (Math.abs(angDiff(this.heading, this.pose.theta)) > WALL.TURN_TOL_DEG) await this.turnTo(this.heading);
           }
+          this.refDist = await this.measureFront();
+          Dashboard.logReceived(`setDistance: nie osiągnięto zadanej odległości (${this.refDist} cm, cel ${target} cm)`);
         },
 
         // narożnik wypukły: odjazd w bok od krawędzi, minięcie jej i obrót przodem do bocznej ściany;
@@ -2596,9 +2701,9 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
                 if (ahead && ++sinceAlign >= WALL.REALIGN_STEPS) {
                   const before = this.heading;
                   showWallStatus('Korekta kąta i odległości od ściany...');
-                  await this.fineAlign(before + ahead.center, (ahead.hi - ahead.lo) / 2);
-                  await this.adjustDistance();
-                  t.turned += angDiff(this.heading, before);
+                  await this.fineAlign(before + ahead.center);
+                  await this.setDistance(this.wallDist);
+                  turned += angDiff(this.heading, before);
                   sinceAlign = 0;
                   good = this.pose;
                 }
@@ -2618,9 +2723,9 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
               throw e;
             }
             this.wallDist = WALL.STOP_CM;
-            await this.adjustDistance();
-            t.turned += angDiff(this.heading, previous);
-            t.walls++;
+            await this.setDistance(this.wallDist);
+            turned += angDiff(this.heading, previous);
+            walls++;
             sinceAlign = 0;
             good = this.pose;
             if (closed() || Math.abs(t.turned) >= WALL.CLOSE_MAX_TURN_DEG) return summary('pełny obieg');
