@@ -11,7 +11,7 @@
 // konfiguracja UART
 const int UART_RX_PIN = 13;
 const int UART_TX_PIN = 14;
-const unsigned long UART_BAUD = 19200;
+const unsigned long UART_BAUD = 38400;
 
 // bufor sprzętowego UART
 const size_t UART_RX_BUFFER_SIZE = 16384;
@@ -29,8 +29,8 @@ static volatile bool rxError = false;
 // ograniczenie chroni 64-bajtowy bufor sprzętowy UART Arduino
 const size_t CMD_MAX_LEN = 39;
 
-// odstęp między komendami wysyłanymi do Arduino; przy 19200 bodów najdłuższa komenda z '\n' (40 B)
-// i E:CONNECTION (16 B) trwają razem ~29 ms
+// odstęp między komendami wysyłanymi do Arduino; przy 38400 bodów najdłuższa komenda z '\n' (40 B)
+// i E:CONNECTION (16 B) trwają razem ~15 ms
 const unsigned long CMD_MIN_INTERVAL_MS = 30;
 
 // kolejka komend czekających na wysłanie (z zapasem - w kolejce jest najwyżej jedna komenda danego rodzaju)
