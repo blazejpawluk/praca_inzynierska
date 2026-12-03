@@ -1,0 +1,5 @@
+przejazd;plik_mapy;start_x_cm;start_y_cm;kurs_startu_st;wersja_algorytmu;zakonczenie;poza_zgl_x_cm;poza_zgl_y_cm;poza_zgl_theta_st;pomiar_tasma;rz_x_cm;rz_y_cm
+1;mapy/przejazd1.png;34;66;90;środek łuku (main, STOP_CM=25, CLOSE_CM=30);nie udało się dokładnie ustawić do ściany 1;40.9;0.6;20.4;29 cm od ściany 140, 31 cm od ściany 63;29;109
+2;mapy/przejazd2_mapa_20261130_163301.png;60;45;0;środek łuku;reset Arduino podczas pracy;54.3;-0.6;2.9;45 cm od ściany 143, 35 cm od ściany 90;108;45
+3;mapy/przejazd3_mapa_20261130_164756.png;60;45;0;środek doliny wokół minimum;reset Arduino podczas pracy;54.9;-0.8;-2.9;45 cm od ściany 143, 36 cm od ściany 90;107;45
+4;mapy/przejazd4_mapa_20261130_172647.png;60;45;0;dopasowanie modelu ściany (gałąź map, b1025c9);reset Arduino podczas pracy;46.0;-23.3;-83.2;26 cm od ściany 143, 50 cm od ściany 90;93;26
